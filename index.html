@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ôn Thi Cuối Kỳ — Ứng dụng ôn tập cá nhân hóa (Offline)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ctext x='32' y='42' font-family='system-ui,sans-serif' font-size='28' font-weight='800' text-anchor='middle' fill='white'%3E%C3%94T%3C/text%3E%3C/svg%3E">
+
+  <!-- Apply saved theme before paint to prevent flash -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("onthi_theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.setAttribute("data-theme", saved);
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Academic rendering libraries via CDN (app gracefully falls back when offline) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- =====================================================================
+       DASHBOARD VIEW
+       ===================================================================== -->
+  <div id="dashboard-view">
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand" id="brand-home-btn" title="Về trang chủ">
+          <div class="brand-logo">ÔT</div>
+          <div>
+            <div class="brand-title">Ôn Thi Cuối Kỳ</div>
+            <div class="brand-sub">
+              <span class="db-indicator">
+                <span class="db-dot"></span>
+                <span id="db-status-label">IndexedDB Offline</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-sm" id="btn-open-history" title="Xem lịch sử làm bài">
+            <span>🕒</span>
+            <span class="btn-label-hide-sm">Lịch sử</span>
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-export-db" title="Sao lưu toàn bộ dữ liệu IndexedDB ra file JSON">
+            <span>⬇</span>
+            <span class="btn-label-hide-sm">Sao lưu (Export DB)</span>
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-import-db" title="Khôi phục dữ liệu từ file sao lưu JSON">
+            <span>⬆</span>
+            <span class="btn-label-hide-sm">Khôi phục (Import DB)</span>
+          </button>
+          <button type="button" class="btn btn-icon" id="btn-theme-toggle-dash" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ Sáng / Tối">
+            <span id="theme-icon-dash">🌙</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container dashboard-main">
+      <!-- Overview Stats -->
+      <section class="stats-grid" aria-label="Thống kê tổng quan">
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--primary-soft); color: var(--primary);">📚</div>
+          <div>
+            <div class="stat-value" id="stat-exams">0</div>
+            <div class="stat-label">Bộ đề thi đã lưu</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--purple-soft); color: var(--purple);">❓</div>
+          <div>
+            <div class="stat-value" id="stat-questions">0</div>
+            <div class="stat-label">Tổng số câu hỏi</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--success-soft); color: var(--success);">✅</div>
+          <div>
+            <div class="stat-value" id="stat-attempts">0</div>
+            <div class="stat-label">Lượt luyện / thi thử</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: var(--warning-soft); color: var(--warning);">🎯</div>
+          <div>
+            <div class="stat-value" id="stat-review">0</div>
+            <div class="stat-label">Câu cần ôn tập lại</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Smart Review Banner -->
+      <section class="smart-banner" aria-label="Ôn tập thông minh">
+        <div class="smart-banner-info">
+          <div class="smart-banner-title">
+            <span>🧠</span>
+            <span>Câu làm sai &amp; Cần ôn lại</span>
+          </div>
+          <div class="smart-banner-desc">
+            Tự động tổng hợp các câu trắc nghiệm chọn sai, câu tự luận tự đánh giá <em>Chưa nhớ / Cần ôn lại</em> và các câu bạn đã gắn dấu sao để luyện lại thành một bài test riêng.
+          </div>
+          <div class="smart-chips">
+            <span class="badge badge-danger" id="chip-wrong-mcq">✕ Trắc nghiệm sai: 0</span>
+            <span class="badge badge-warning" id="chip-weak-essay">↻ Tự luận cần ôn: 0</span>
+            <span class="badge badge-neutral" id="chip-bookmarked">★ Đánh dấu sao: 0</span>
+          </div>
+        </div>
+        <div class="smart-banner-actions">
+          <button type="button" class="btn" id="btn-view-review-list">
+            Xem danh sách câu
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-start-smart-review">
+            Làm bài ôn tập ngay
+          </button>
+        </div>
+      </section>
+
+      <!-- Search & Action Toolbar -->
+      <section class="toolbar" aria-label="Thanh công cụ đề thi">
+        <div class="search-box">
+          <span class="search-box-icon">🔎</span>
+          <input type="search" id="search-input" class="search-input" placeholder="Tìm theo tên đề, môn học hoặc nội dung câu hỏi...">
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" class="btn" id="btn-open-template">
+            <span>{ }</span>
+            <span>Xem mẫu JSON</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-open-import">
+            <span>＋</span>
+            <span>Nhập đề thi (Import JSON)</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Subject Filter Pills -->
+      <nav class="subject-pills" id="subject-pills" aria-label="Lọc theo môn học"></nav>
+
+      <!-- Exam Groups Container -->
+      <section id="exam-groups-container" aria-label="Danh sách bộ đề thi"></section>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       STUDY ROOM VIEW
+       ===================================================================== -->
+  <div id="study-view" class="hidden">
+    <header class="study-header">
+      <div class="container">
+        <div class="study-header-top">
+          <div class="study-header-left">
+            <button type="button" class="btn btn-sm" id="btn-study-exit" title="Quay về Trang chủ">
+              ← Thoát
+            </button>
+            <div class="study-title-wrap">
+              <div class="study-title" id="study-exam-title">Đề thi</div>
+              <div class="study-subtitle">
+                <span class="badge badge-primary" id="study-mode-badge">Luyện tập</span>
+                <span id="study-progress-text">Đã làm 0/0 câu</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="study-header-right">
+            <div class="timer-pill" id="study-timer" title="Thời gian làm bài">
+              <span>⏱</span>
+              <span id="study-timer-text">00:00</span>
+            </div>
+            <button type="button" class="btn btn-icon" id="btn-theme-toggle-study" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ Sáng / Tối">
+              <span id="theme-icon-study">🌙</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-study-submit">
+              Nộp bài
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="study-progress-track">
+        <div class="study-progress-bar" id="study-progress-bar"></div>
+      </div>
+    </header>
+
+    <main class="container study-layout">
+      <!-- Left: Results Banner (after submit) + Active Question Card -->
+      <div class="question-column">
+        <section id="study-results-panel" class="results-card hidden" aria-label="Kết quả bài làm"></section>
+
+        <article class="question-card" id="question-card">
+          <div class="question-meta">
+            <div class="question-meta-left">
+              <span class="question-number" id="q-number-label">Câu 1 / 1</span>
+              <span class="badge badge-primary" id="q-type-badge">Trắc nghiệm</span>
+              <span class="badge badge-neutral" id="q-origin-badge">Môn học</span>
+            </div>
+            <button type="button" class="btn-bookmark" id="btn-bookmark-toggle" title="Đánh dấu câu hỏi quan trọng (phím S)">
+              <span id="bookmark-icon">☆</span>
+              <span id="bookmark-text">Đánh dấu sao</span>
+            </button>
+          </div>
+
+          <div class="question-prompt academic-content" id="q-prompt-area"></div>
+
+          <!-- MCQ Area -->
+          <div id="mcq-area" class="hidden">
+            <div class="mcq-multi-hint hidden" id="mcq-multi-hint"></div>
+            <div class="options-list" id="mcq-options-list"></div>
+            <div class="mcq-check-row hidden" id="mcq-check-row">
+              <button type="button" class="btn btn-primary" id="btn-mcq-check">✓ Kiểm tra đáp án</button>
+            </div>
+            <div class="mcq-feedback-row hidden" id="mcq-feedback-row">
+              <div id="mcq-feedback-badge"></div>
+              <button type="button" class="btn btn-sm" id="btn-mcq-retry">↻ Làm lại câu này</button>
+            </div>
+          </div>
+
+          <!-- Essay Area -->
+          <div id="essay-area" class="essay-box hidden">
+            <div class="essay-label">
+              <span>Câu trả lời của bạn</span>
+              <span id="essay-save-indicator" style="font-weight: 500; font-size: 0.78rem; color: var(--text-muted);">Tự động lưu nháp</span>
+            </div>
+            <textarea id="essay-textarea" class="essay-textarea" placeholder="Nhập các ý chính hoặc câu trả lời tự luận của bạn... (Nhấn Esc để rời ô nhập liệu và dùng phím tắt)"></textarea>
+            <div class="essay-controls">
+              <button type="button" class="btn btn-outline-primary" id="btn-toggle-sample-answer">
+                👁 Hiện đáp án mẫu
+              </button>
+              <span style="font-size: 0.78rem; color: var(--text-muted);" id="essay-mock-hint"></span>
+            </div>
+
+            <div class="info-panel sample-panel hidden" id="essay-sample-panel">
+              <div class="info-panel-title">✓ Đáp án mẫu / Các ý chính</div>
+              <div class="info-panel-body academic-content" id="essay-sample-content"></div>
+            </div>
+
+            <div class="rating-section hidden" id="essay-rating-section">
+              <div class="rating-title">Tự đánh giá mức độ nắm vững câu này:</div>
+              <div class="rating-buttons">
+                <button type="button" class="rate-btn rate-mastered" data-rating="mastered">✓ Đã thuộc</button>
+                <button type="button" class="rate-btn rate-review" data-rating="review">↻ Cần ôn lại</button>
+                <button type="button" class="rate-btn rate-forgot" data-rating="forgot">✕ Chưa nhớ</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shared Explanation Panel -->
+          <div class="info-panel explain-panel hidden" id="explanation-panel">
+            <div class="info-panel-title">💡 Giải thích &amp; Ghi chú</div>
+            <div class="info-panel-body academic-content" id="explanation-content"></div>
+          </div>
+
+          <!-- Navigation -->
+          <div class="question-nav">
+            <button type="button" class="btn" id="btn-q-prev">← Câu trước</button>
+            <button type="button" class="btn btn-primary" id="btn-q-next">Câu tiếp theo →</button>
+          </div>
+        </article>
+
+        <div class="shortcut-hints" aria-label="Phím tắt hỗ trợ">
+          <span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> Chọn đáp án</span>
+          <span><kbd class="kbd">Enter</kbd> / <kbd class="kbd">Space</kbd> Qua câu</span>
+          <span><kbd class="kbd">←</kbd> <kbd class="kbd">→</kbd> Chuyển câu</span>
+          <span><kbd class="kbd">S</kbd> Đánh dấu sao</span>
+        </div>
+      </div>
+
+      <!-- Right: Sticky Question Palette -->
+      <aside class="palette-card" aria-label="Danh sách câu hỏi">
+        <div class="palette-header">
+          <div class="palette-title">Danh sách câu hỏi</div>
+          <span class="badge badge-neutral" id="palette-summary-badge">0/0</span>
+        </div>
+        <div class="palette-grid" id="palette-grid"></div>
+        <div class="palette-legend">
+          <div class="legend-item"><span class="legend-dot"></span> Chưa làm</div>
+          <div class="legend-item"><span class="legend-dot answered"></span> Đã chọn/trả lời</div>
+          <div class="legend-item"><span class="legend-dot correct"></span> Đúng / Đã thuộc</div>
+          <div class="legend-item"><span class="legend-dot wrong"></span> Sai / Chưa nhớ</div>
+          <div class="legend-item"><span class="legend-dot review"></span> Cần ôn lại</div>
+          <div class="legend-item"><span style="color: var(--star); font-size: 0.9rem; line-height: 1;">★</span> Đánh dấu sao</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: IMPORT EXAM JSON
+       ===================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-import-exam" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-import-title">Nhập đề thi (Import JSON)</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="modal-import-exam" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="dropzone" id="exam-file-dropzone">
+          <input type="file" id="exam-file-input" accept=".json,application/json" class="hidden">
+          <div class="dropzone-title">📁 Bấm để chọn file .json hoặc kéo thả vào đây</div>
+          <div class="dropzone-sub">Hỗ trợ nhập 1 đề thi hoặc mảng nhiều đề thi chuẩn JSON</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="exam-json-textarea">Hoặc dán trực tiếp chuỗi JSON vào đây:</label>
+          <textarea id="exam-json-textarea" class="form-control json-textarea" placeholder='{"subject": "Cơ sở dữ liệu", "title": "Đề ôn tập...", "questions": [...]}'></textarea>
+        </div>
+
+        <div id="import-validation-feedback"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-import-show-template">Xem mẫu JSON chuẩn</button>
+        <button type="button" class="btn" data-close-modal="modal-import-exam">Hủy</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-import-exam">Lưu vào IndexedDB</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: VIEW JSON TEMPLATE
+       ===================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-template" role="dialog" aria-modal="true" aria-labelledby="modal-template-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-template-title">Cấu trúc JSON mẫu chuẩn</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="modal-template" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+          Sao chép mẫu dưới đây để soạn đề thi mới (hoặc đưa vào AI để chuyển đổi tài liệu sang JSON). Hỗ trợ công thức toán <strong>LaTeX</strong> (<code>$...$</code>, <code>$$...$$</code>) và khối code <strong>Markdown</strong> (<code>```sql ... ```</code>).
+        </p>
+        <pre class="json-template-pre" id="template-json-pre"></pre>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.75rem;">
+          Lưu ý: <code>type</code> gồm <code>"mcq"</code> (trắc nghiệm, <code>answer</code> là số nguyên <code>0</code> cho 1 đáp án đúng hoặc mảng <code>[0, 2]</code> cho nhiều đáp án đúng) và <code>"essay"</code> (tự luận, dùng <code>sample_answer</code>).
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btn-template-to-import">Đưa mẫu vào khung Nhập đề</button>
+        <button type="button" class="btn btn-primary" id="btn-copy-template">📋 Sao chép mẫu JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: RESTORE DATABASE (IMPORT DB)
+       ===================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-import-db" role="dialog" aria-modal="true" aria-labelledby="modal-import-db-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-import-db-title">Khôi phục dữ liệu (Import DB)</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="modal-import-db" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="dropzone" id="db-file-dropzone">
+          <input type="file" id="db-file-input" accept=".json,application/json" class="hidden">
+          <div class="dropzone-title">📦 Chọn tệp sao lưu IndexedDB (.json)</div>
+          <div class="dropzone-sub" id="db-file-selected-name">Chưa chọn tệp nào</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Chế độ khôi phục:</label>
+          <label class="checkbox-row radio-row">
+            <input type="radio" name="restore-mode" value="merge" checked>
+            <span><strong>Gộp dữ liệu (Merge):</strong> Giữ các đề hiện tại, thêm mới/cập nhật từ tệp sao lưu.</span>
+          </label>
+          <label class="checkbox-row radio-row">
+            <input type="radio" name="restore-mode" value="replace">
+            <span><strong>Ghi đè toàn bộ (Replace):</strong> Xóa toàn bộ CSDL hiện tại rồi khôi phục đúng theo tệp sao lưu.</span>
+          </label>
+        </div>
+
+        <div id="import-db-feedback"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="modal-import-db">Hủy</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-import-db" disabled>Khôi phục dữ liệu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: PRE-STUDY SETUP (Normal Exam & Smart Review)
+       ===================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-study-setup" role="dialog" aria-modal="true" aria-labelledby="modal-setup-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-setup-title">Tùy chọn buổi học</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="modal-study-setup" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="setup-subtitle" style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1rem;"></div>
+
+        <!-- Extra filters shown only for Smart Review -->
+        <div id="setup-smart-filters" class="hidden" style="margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); background: var(--bg-surface-alt); border: 1px solid var(--border-color);">
+          <div class="form-group" style="margin-bottom: 0.65rem;">
+            <label class="form-label" for="setup-smart-subject">Lọc theo môn học:</label>
+            <select id="setup-smart-subject" class="form-control"></select>
+          </div>
+          <label class="form-label">Nguồn câu hỏi đưa vào bài ôn:</label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="opt-smart-wrong" checked>
+            <span>Câu trắc nghiệm chọn sai</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="opt-smart-weak" checked>
+            <span>Câu tự luận đánh giá Chưa nhớ / Cần ôn lại</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="opt-smart-bookmark" checked>
+            <span>Câu được đánh dấu sao (★)</span>
+          </label>
+        </div>
+
+        <!-- Mode Selector -->
+        <div class="form-group">
+          <label class="form-label">Chế độ làm bài:</label>
+          <div class="mode-grid">
+            <button type="button" class="mode-card active" data-mode="practice" id="mode-card-practice">
+              <div class="mode-card-title">📖 Luyện tập</div>
+              <div class="mode-card-desc">Xem đáp án đúng và giải thích ngay sau mỗi câu. Không giới hạn thời gian.</div>
+            </button>
+            <button type="button" class="mode-card" data-mode="mock" id="mode-card-mock">
+              <div class="mode-card-title">⏱ Thi thử</div>
+              <div class="mode-card-desc">Đếm ngược thời gian làm bài. Chỉ chấm điểm và hiện đáp án sau khi nộp bài.</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Duration (Mock Exam only) -->
+        <div class="form-group hidden" id="setup-duration-group">
+          <label class="form-label" for="setup-duration-input">Thời gian thi thử (phút):</label>
+          <input type="number" id="setup-duration-input" class="form-control" min="1" max="300" value="30">
+          <div class="preset-chips">
+            <button type="button" class="btn btn-sm" data-duration="15">15 phút</button>
+            <button type="button" class="btn btn-sm" data-duration="30">30 phút</button>
+            <button type="button" class="btn btn-sm" data-duration="45">45 phút</button>
+            <button type="button" class="btn btn-sm" data-duration="60">60 phút</button>
+            <button type="button" class="btn btn-sm" data-duration="90">90 phút</button>
+          </div>
+        </div>
+
+        <!-- Type Filter -->
+        <div class="form-group">
+          <label class="form-label">Loại câu hỏi:</label>
+          <div class="type-filter-grid">
+            <button type="button" class="type-pill-btn active" data-qfilter="all" id="qfilter-all">
+              Làm cả hai
+              <span id="qfilter-count-all">0 câu</span>
+            </button>
+            <button type="button" class="type-pill-btn" data-qfilter="mcq" id="qfilter-mcq">
+              Chỉ trắc nghiệm
+              <span id="qfilter-count-mcq">0 câu</span>
+            </button>
+            <button type="button" class="type-pill-btn" data-qfilter="essay" id="qfilter-essay">
+              Chỉ tự luận
+              <span id="qfilter-count-essay">0 câu</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Shuffle Options -->
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Tùy chọn xáo trộn:</label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="opt-shuffle-questions">
+            <span>Đảo thứ tự câu hỏi</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="opt-shuffle-options">
+            <span>Đảo thứ tự đáp án (với câu trắc nghiệm)</span>
+          </label>
+        </div>
+
+        <div id="setup-warning" class="alert alert-warning hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="modal-study-setup">Hủy</button>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-launch-study">Bắt đầu làm bài →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: SMART REVIEW LIST INSPECTOR
+       ===================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-review-list" role="dialog" aria-modal="true" aria-labelledby="modal-review-list-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-review-list-title">Danh sách câu làm sai &amp; Cần ôn lại</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="modal-review-list" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="review-list-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="modal-review-list">Đóng</button>
+        <button type="button" class="btn btn-primary" id="btn-review-list-start">Làm bài ôn tập ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: ATTEMPT HISTORY
+       ===================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-history" role="dialog" aria-modal="true" aria-labelledby="modal-history-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-history-title">Lịch sử làm bài</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="modal-history" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="history-modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-modal="modal-history">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: CUSTOM CONFIRMATION DIALOG
+       ===================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-confirm-title">Xác nhận</h2>
+        <button type="button" class="btn btn-ghost btn-icon" id="btn-confirm-close-x" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-confirm-message" style="font-size: 0.94rem; color: var(--text-secondary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btn-confirm-cancel">Hủy</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-ok">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Classic script includes in strict dependency order (no ES modules -> works on file://) -->
+  <script src="js/sample-data.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

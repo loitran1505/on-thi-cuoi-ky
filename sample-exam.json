@@ -1,0 +1,105 @@
+{
+  "subject": "Cơ sở dữ liệu",
+  "title": "Đề ôn tập cuối kỳ: Đại số quan hệ, SQL & Chuẩn hóa",
+  "questions": [
+    {
+      "id": "db-q1",
+      "type": "mcq",
+      "question": "Biểu thức đại số quan hệ nào sau đây lấy ra họ tên (`HoTen`) của các sinh viên có điểm trung bình lớn hơn hoặc bằng $8.0$ từ quan hệ `SinhVien(MaSV, HoTen, Diem)`?",
+      "options": [
+        "$\\sigma_{HoTen}(\\pi_{Diem \\ge 8.0}(SinhVien))$",
+        "$\\pi_{HoTen}(\\sigma_{Diem \\ge 8.0}(SinhVien))$",
+        "$\\pi_{Diem \\ge 8.0}(SinhVien) \\bowtie HoTen$",
+        "$\\sigma_{Diem \\ge 8.0}(SinhVien) - HoTen$"
+      ],
+      "answer": 1,
+      "explanation": "Phép **chọn** $\\sigma_{Diem \\ge 8.0}$ lọc các bộ (hàng) thỏa mãn điều kiện $Diem \\ge 8.0$. Sau đó phép **chiếu** $\\pi_{HoTen}$ giữ lại cột `HoTen`. Viết ngược thứ tự sẽ làm mất cột `Diem` trước khi lọc."
+    },
+    {
+      "id": "db-q2",
+      "type": "mcq",
+      "question": "Cho câu truy vấn SQL sau trên bảng `DangKy(MaSV, MaHP, Diem)`. Mệnh đề nào được dùng để **lọc theo kết quả của hàm tổng hợp** `AVG(Diem)`?\n\n```sql\nSELECT MaHP, AVG(Diem) AS DiemTB\nFROM DangKy\nWHERE Diem IS NOT NULL\nGROUP BY MaHP\nHAVING AVG(Diem) >= 7.5\nORDER BY DiemTB DESC;\n```",
+      "options": [
+        "`WHERE`",
+        "`GROUP BY`",
+        "`HAVING`",
+        "`ORDER BY`"
+      ],
+      "answer": 2,
+      "explanation": "`WHERE` lọc từng dòng **trước khi** gom nhóm nên không dùng trực tiếp hàm tổng hợp (`AVG`, `COUNT`, `SUM`, ...). `HAVING` lọc các nhóm **sau khi** đã thực hiện `GROUP BY`."
+    },
+    {
+      "id": "db-q3",
+      "type": "mcq",
+      "question": "Cho lược đồ quan hệ $R(A, B, C, D)$ với tập phụ thuộc hàm $F = \\{A \\to B,\\; B \\to C,\\; A \\to D\\}$. Tập thuộc tính nào sau đây là **khóa chính tối thiểu (khóa dự tuyển)** duy nhất của $R$?",
+      "options": [
+        "$\\{A, B\\}$",
+        "$\\{A\\}$",
+        "$\\{B, D\\}$",
+        "$\\{A, C\\}$"
+      ],
+      "answer": 1,
+      "explanation": "Tính bao đóng của $\\{A\\}$: $A^+ = \\{A\\} \\xrightarrow{A \\to B} \\{A, B\\} \\xrightarrow{A \\to D} \\{A, B, D\\} \\xrightarrow{B \\to C} \\{A, B, C, D\\} = U$. Ngoài ra $A$ không có mặt ở vế phải phụ thuộc hàm nào nên $A$ bắt buộc thuộc mọi khóa."
+    },
+    {
+      "id": "db-q4",
+      "type": "mcq",
+      "question": "Trong chuẩn hóa cơ sở dữ liệu, một quan hệ đạt **dạng chuẩn 2 (2NF)** khi nó đã đạt 1NF và thỏa mãn điều kiện nào sau đây?",
+      "options": [
+        "Không có thuộc tính đa trị hay thuộc tính phức hợp",
+        "Mọi thuộc tính không khóa đều phụ thuộc hàm **đầy đủ** vào khóa chính (không có phụ thuộc hàm từng phần)",
+        "Không có phụ thuộc bắc cầu từ khóa chính đến thuộc tính không khóa",
+        "Mọi vế trái của phụ thuộc hàm không tầm thường đều là siêu khóa"
+      ],
+      "answer": 1,
+      "explanation": "- **1NF**: Giá trị thuộc tính là nguyên tử.\n- **2NF**: 1NF + không có phụ thuộc hàm từng phần vào khóa.\n- **3NF**: 2NF + không có phụ thuộc bắc cầu.\n- **BCNF**: Mọi phụ thuộc hàm $X \\to Y$ không tầm thường đều có $X$ là siêu khóa."
+    },
+    {
+      "id": "db-q5",
+      "type": "mcq",
+      "question": "Tính chất nào trong bộ **ACID** đảm bảo rằng một giao dịch (transaction) hoặc được thực hiện **toàn bộ**, hoặc **không thực hiện bất kỳ thao tác nào** (rollback khi lỗi)?",
+      "options": [
+        "Atomicity (Tính nguyên tử)",
+        "Consistency (Tính nhất quán)",
+        "Isolation (Tính cô lập)",
+        "Durability (Tính bền vững)"
+      ],
+      "answer": 0,
+      "explanation": "**Atomicity (Nguyên tử)** đảm bảo nguyên tắc *\"all-or-nothing\"*. Nếu xảy ra lỗi giữa chừng, hệ quản trị CSDL phải hoàn tác (`ROLLBACK`) mọi thay đổi đã ghi của giao dịch đó."
+    },
+    {
+      "id": "db-q6",
+      "type": "mcq",
+      "question": "Cho hai bảng `A` và `B`, câu lệnh SQL nào trả về **tất cả các bản ghi của bảng `A`** cùng với bản ghi khớp từ bảng `B` (và điền `NULL` cho các cột của `B` nếu không có dòng khớp)?",
+      "options": [
+        "`INNER JOIN`",
+        "`LEFT JOIN`",
+        "`RIGHT JOIN`",
+        "`CROSS JOIN`"
+      ],
+      "answer": 1,
+      "explanation": "`LEFT JOIN` (hoặc `LEFT OUTER JOIN`) giữ lại toàn bộ các dòng của bảng bên trái (`A`) và ghép các dòng khớp từ bảng bên phải (`B`); nếu không khớp, các cột của `B` có giá trị `NULL`."
+    },
+    {
+      "id": "db-q7",
+      "type": "essay",
+      "question": "Phân biệt sự khác nhau giữa **Dạng chuẩn 3 (3NF)** và **Dạng chuẩn Boyce-Codd (BCNF)**. Khi phân rã một quan hệ về BCNF cần lưu ý đánh đổi gì so với 3NF?",
+      "sample_answer": "1. **Định nghĩa:**\n   - **3NF**: Với mọi phụ thuộc hàm không tầm thường $X \\to Y$, hoặc $X$ là siêu khóa, **hoặc** $Y$ là thuộc tính khóa (nằm trong một khóa dự tuyển nào đó).\n   - **BCNF**: Với mọi phụ thuộc hàm không tầm thường $X \\to Y$, bắt buộc $X$ phải là **siêu khóa** (chặt hơn 3NF).\n2. **Đánh đổi khi phân rã:**\n   - Mọi lược đồ đều có thể phân rã về **3NF** sao cho vừa **bảo toàn thông tin (lossless join)** vừa **bảo toàn phụ thuộc hàm (dependency preserving)**.\n   - Phân rã về **BCNF** luôn bảo toàn thông tin và khử triệt để dư thừa do phụ thuộc hàm, **nhưng đôi khi KHÔNG bảo toàn được phụ thuộc hàm** (phải kiểm tra ràng buộc xuyên nhiều bảng khi cập nhật).",
+      "explanation": "Mẹo nhớ: Mọi quan hệ đạt BCNF đều đạt 3NF, nhưng ngược lại thì không. Nếu đề bài hỏi \"BCNF luôn bảo toàn phụ thuộc hàm?\" → đáp án là **Sai**."
+    },
+    {
+      "id": "db-q8",
+      "type": "essay",
+      "question": "Viết câu truy vấn SQL tìm các **sinh viên có điểm trung bình cao hơn $8.0$** và đã đăng ký **ít nhất 3 học phần**. Cho biết cấu trúc hai bảng:\n- `SinhVien(MaSV, HoTen, Lop)`\n- `KetQua(MaSV, MaHP, Diem)`",
+      "sample_answer": "```sql\nSELECT sv.MaSV, sv.HoTen, AVG(kq.Diem) AS DiemTB, COUNT(kq.MaHP) AS SoHP\nFROM SinhVien sv\nJOIN KetQua kq ON sv.MaSV = kq.MaSV\nWHERE kq.Diem IS NOT NULL\nGROUP BY sv.MaSV, sv.HoTen\nHAVING AVG(kq.Diem) > 8.0 AND COUNT(kq.MaHP) >= 3\nORDER BY DiemTB DESC;\n```",
+      "explanation": "Chú ý đưa cả `sv.MaSV` và `sv.HoTen` vào `GROUP BY` (tuân thủ chuẩn SQL nghiêm ngặt). Nên dùng `COUNT(DISTINCT kq.MaHP)` nếu một sinh viên có thể học lại cùng một học phần."
+    },
+    {
+      "id": "db-q9",
+      "type": "essay",
+      "question": "Giải thích ý nghĩa của **Index (chỉ mục B+ Tree)** trong cơ sở dữ liệu. Nêu 2 ưu điểm và 2 nhược điểm của việc đánh chỉ mục quá nhiều trên một bảng.",
+      "sample_answer": "**Ý nghĩa:** Index là cấu trúc dữ liệu phụ (thường là B+ Tree) giúp định vị nhanh vị trí các bản ghi thỏa điều kiện truy vấn mà không cần quét toàn bộ bảng (Full Table Scan).\n\n- **Ưu điểm:**\n  1. Tăng tốc mạnh các truy vấn đọc (`SELECT` có `WHERE`, `JOIN`, `ORDER BY`, khoảng giá trị `BETWEEN`).\n  2. Hỗ trợ ràng buộc duy nhất (`UNIQUE`, `PRIMARY KEY`) hiệu quả.\n- **Nhược điểm:**\n  1. Làm chậm các thao tác ghi (`INSERT`, `UPDATE`, `DELETE`) vì phải cập nhật lại cấu trúc chỉ mục.\n  2. Tốn thêm dung lượng lưu trữ trên đĩa và bộ nhớ đệm (Buffer Pool).",
+      "explanation": "Chỉ nên đánh Index cho các cột thường xuyên xuất hiện trong `WHERE`, `JOIN`, `ORDER BY` và có độ phân biệt cao (cardinality lớn)."
+    }
+  ]
+}
